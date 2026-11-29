@@ -1,12 +1,64 @@
-import React from "react";
+import React, { memo } from "react";
 import { AlertTriangle, Bot, Cigarette, Clock, MapPin, RefreshCw, Sliders } from "lucide-react";
 import DiurnalChart from "./DiurnalChart.jsx";
+
+const SMOG_PRESETS = [
+  { label: "Moderate 95", val: 95 },
+  { label: "GRAP I • 180", val: 180 },
+  { label: "GRAP II • 285", val: 285 },
+  { label: "GRAP IV • 450", val: 450 }
+];
+const GRAP_ADVISORY_MIN_AQI = 201;
+const GRAP_EMERGENCY_AQI = 300;
+
+/**
+ * Interactive smog scenario slider and GRAP preset selector bar.
+ */
+function SmogSimulatorBar({ simulatedAQI, setSimulatedAQI, grapStage }) {
+  return (
+    <div className="mt-4 p-4 rounded-2xl bg-emerald-950/50 border border-emerald-500/40 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <label htmlFor="smog-simulator-slider" className="font-mono font-bold text-emerald-200">
+          Severe Winter Smog Scenario Slider: {simulatedAQI} AQI ({grapStage})
+        </label>
+        <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Smog scenario presets">
+          {SMOG_PRESETS.map((preset) => (
+            <button
+              key={preset.val}
+              type="button"
+              aria-pressed={simulatedAQI === preset.val}
+              onClick={() => setSimulatedAQI(preset.val)}
+              className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold border cursor-pointer ${
+                simulatedAQI === preset.val
+                  ? "bg-emerald-700 border-emerald-400 text-white"
+                  : "bg-[#1C2320] border-zinc-800 text-zinc-300 hover:text-white"
+              }`}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <input
+        id="smog-simulator-slider"
+        type="range"
+        min="50"
+        max="500"
+        step="5"
+        aria-valuetext={`${simulatedAQI} AQI`}
+        value={simulatedAQI}
+        onChange={(e) => setSimulatedAQI(Number(e.target.value))}
+        className="w-full accent-emerald-500 cursor-pointer"
+      />
+    </div>
+  );
+}
 
 /**
  * Live AQI & Smog Simulator centerpiece card with 24-hour diurnal dispersion chart
  * and location smog drivers.
  */
-export default function TelemetryHeroCard({
+function TelemetryHeroCard({
   city,
   effectiveAirData,
   aqiCategory,
@@ -38,7 +90,7 @@ export default function TelemetryHeroCard({
           <div
             aria-hidden="true"
             className={`w-2.5 h-2.5 rounded-full ${
-              isSimulatingAQI ? "bg-emerald-400 animate-pulse" : "bg-emerald-400"
+              isSimulatingAQI ? "bg-amber-400 animate-pulse" : "bg-emerald-400"
             }`}
           />
           <span className="text-xs font-mono font-bold tracking-wider text-zinc-200 uppercase">
@@ -56,7 +108,7 @@ export default function TelemetryHeroCard({
             onClick={() => setIsSimulatingAQI((prev) => !prev)}
             className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
               isSimulatingAQI
-                ? "bg-emerald-600 text-white border-emerald-400 shadow-[0_0_12px_rgba(132,169,140,0.5)]"
+                ? "bg-emerald-700 text-white border-emerald-400 shadow-[0_0_12px_rgba(132,169,140,0.5)]"
                 : "bg-[#1C2320] hover:bg-[#232C28] text-emerald-200 border-zinc-800"
             }`}
           >
@@ -79,6 +131,7 @@ export default function TelemetryHeroCard({
           </button>
           <button
             type="button"
+            aria-haspopup="dialog"
             onClick={() => setIsSearchOpen(true)}
             className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1C2320] hover:bg-[#232C28] text-xs font-semibold text-emerald-200 border border-zinc-800 transition-colors cursor-pointer"
           >
@@ -89,46 +142,11 @@ export default function TelemetryHeroCard({
       </div>
 
       {isSimulatingAQI && (
-        <div className="mt-4 p-4 rounded-2xl bg-emerald-950/50 border border-emerald-500/40 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <label htmlFor="smog-simulator-slider" className="font-mono font-bold text-emerald-200">
-              Severe Winter Smog Scenario Slider: {simulatedAQI} AQI ({aqiCategory.grap})
-            </label>
-            <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Smog scenario presets">
-              {[
-                { label: "Moderate 95", val: 95 },
-                { label: "GRAP I • 180", val: 180 },
-                { label: "GRAP II • 285", val: 285 },
-                { label: "GRAP IV • 450", val: 450 }
-              ].map((preset) => (
-                <button
-                  key={preset.val}
-                  type="button"
-                  aria-pressed={simulatedAQI === preset.val}
-                  onClick={() => setSimulatedAQI(preset.val)}
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold border cursor-pointer ${
-                    simulatedAQI === preset.val
-                      ? "bg-emerald-600 border-emerald-400 text-white"
-                      : "bg-[#1C2320] border-zinc-800 text-zinc-300 hover:text-white"
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          <input
-            id="smog-simulator-slider"
-            type="range"
-            min="50"
-            max="500"
-            step="5"
-            aria-valuetext={`${simulatedAQI} AQI`}
-            value={simulatedAQI}
-            onChange={(e) => setSimulatedAQI(Number(e.target.value))}
-            className="w-full accent-emerald-500 cursor-pointer"
-          />
-        </div>
+        <SmogSimulatorBar
+          simulatedAQI={simulatedAQI}
+          setSimulatedAQI={setSimulatedAQI}
+          grapStage={aqiCategory.grap}
+        />
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-6 items-center">
@@ -211,7 +229,7 @@ export default function TelemetryHeroCard({
                 `Plan my low-emission daily routine today in ${city.name} at ${effectiveAirData.aqi} AQI`
               )
             }
-            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white whitespace-nowrap flex items-center gap-1.5 shadow-[0_0_15px_rgba(132,169,140,0.4)] transition-colors cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-xs font-bold text-white whitespace-nowrap flex items-center gap-1.5 shadow-[0_0_15px_rgba(132,169,140,0.4)] transition-colors cursor-pointer"
           >
             <Bot size={13} aria-hidden="true" />
             <span>Ask AI Co-Pilot</span>
@@ -219,7 +237,7 @@ export default function TelemetryHeroCard({
         </div>
       </div>
 
-      {effectiveAirData.aqi >= 201 && (
+      {effectiveAirData.aqi >= GRAP_ADVISORY_MIN_AQI && (
         <div
           role="region"
           aria-label="GRAP smog advisory"
@@ -231,7 +249,7 @@ export default function TelemetryHeroCard({
               <span>{aqiCategory.grap} Family &amp; Community Advisory</span>
             </span>
             <p className="text-xs text-zinc-200">
-              {effectiveAirData.aqi > 300
+              {effectiveAirData.aqi > GRAP_EMERGENCY_AQI
                 ? "Emergency protocol: Stop all outdoor exercise, enforce child N95/hybrid school alerts, halt RWA leaf/guard wood fires, and keep HEPA/DIY fan running 24x7."
                 : "Elevated inversion episode: Seal balcony gaps, mandate damp corridor mopping in your RWA, and restrict outdoor transit to tight-seal N95."}
             </p>
@@ -248,3 +266,5 @@ export default function TelemetryHeroCard({
     </div>
   );
 }
+
+export default memo(TelemetryHeroCard);

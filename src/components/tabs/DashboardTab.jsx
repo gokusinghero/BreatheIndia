@@ -1,5 +1,5 @@
 import React from "react";
-import { useAirPulse } from "../../context/AirPulseContext.jsx";
+import { usePreferences, useTelemetry, useUi } from "../../context/AirPulseContext.jsx";
 import TelemetryHeroCard from "../dashboard/TelemetryHeroCard.jsx";
 import HouseholdProfilerCard from "../dashboard/HouseholdProfilerCard.jsx";
 import ProtocolAndPollutantsGrid from "../dashboard/ProtocolAndPollutantsGrid.jsx";
@@ -14,9 +14,6 @@ export default function DashboardTab() {
     effectiveAirData,
     aqiCategory,
     locationProfile,
-    metrics,
-    lifestyle,
-    setLifestyle,
     isSimulatingAQI,
     setIsSimulatingAQI,
     simulatedAQI,
@@ -25,11 +22,10 @@ export default function DashboardTab() {
     loadCityData,
     peakPoint,
     safestPoint,
-    safestWindowLabel,
-    setActiveTab,
-    setIsSearchOpen,
-    askAiWithTopic
-  } = useAirPulse();
+    safestWindowLabel
+  } = useTelemetry();
+  const { lifestyle, setLifestyle, metrics } = usePreferences();
+  const { setActiveTab, setIsSearchOpen, askAiWithTopic } = useUi();
 
   return (
     <div id="panel-dashboard" role="tabpanel" aria-label="Dashboard" className="space-y-6 animate-fadeIn">

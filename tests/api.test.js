@@ -1,7 +1,11 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POPULAR_CITIES } from "../src/data/cities.js";
 import { DEFAULT_LIFESTYLE } from "../src/data/lifestyleData.js";
-import { fetchLiveAirQuality, searchCitiesAPI } from "../src/services/airQualityApi.js";
+import {
+  clearAirQualityCache,
+  fetchLiveAirQuality,
+  searchCitiesAPI
+} from "../src/services/airQualityApi.js";
 import {
   buildOfflineAtmosphericReply,
   callGeminiModels,
@@ -13,7 +17,12 @@ import { buildDailyRoutineBlocks, computePersonalMetrics, computeRoomAchStats, c
 import { RateLimiter } from "../src/utils/security.js";
 
 describe("airQualityApi", () => {
+  beforeEach(() => {
+    clearAirQualityCache();
+  });
+
   afterEach(() => {
+    clearAirQualityCache();
     vi.restoreAllMocks();
   });
 
@@ -40,7 +49,7 @@ describe("airQualityApi", () => {
     expect(air.trend).toHaveLength(6);
 
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({ ok: false, status: 503 });
-    await expect(fetchLiveAirQuality(28.6, 77.2)).rejects.toThrow("HTTP 503");
+    await expect(fetchLiveAirQuality(28.6, 77.2, { bypassCache: true })).rejects.toThrow("HTTP 503");
   });
 
   it("sanitizes city search results, skips short queries, and enforces rate limit", async () => {
@@ -61,7 +70,7 @@ describe("airQualityApi", () => {
     expect(cities).toHaveLength(1);
     expect(cities[0].name).toBe("Kanpurscript");
 
-    expect(await searchCitiesAPI("Delhi", { rateLimiter: limiter })).toEqual([]);
+    await expect(searchCitiesAPI("Delhi", { rateLimiter: limiter })).rejects.toThrow(/rate limit/i);
   });
 
   it("handles AbortSignal in fetchWithTimeout and rejects non-JSON content-type", async () => {
@@ -91,10 +100,35 @@ describe("airQualityApi", () => {
     });
     await expect(searchCitiesAPI("Mumbai", { rateLimiter: searchLimiter })).rejects.toThrow("non-JSON");
   });
+
+  it("caches air quality responses by rounded coordinates and clears on clearAirQualityCache", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        current: { us_aqi: 185, pm2_5: 95 },
+        hourly: { time: [], us_aqi: [] }
+      })
+    });
+
+    const first = await fetchLiveAirQuality(28.613, 77.209);
+    const second = await fetchLiveAirQuality(28.614, 77.208);
+    expect(first.aqi).toBe(185);
+    expect(second).toBe(first);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    clearAirQualityCache();
+    await fetchLiveAirQuality(28.613, 77.209);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("geminiApi & offline atmospheric engine", () => {
+  beforeEach(() => {
+    clearAirQualityCache();
+  });
+
   afterEach(() => {
+    clearAirQualityCache();
     vi.restoreAllMocks();
   });
 
@@ -225,5 +259,103 @@ describe("geminiApi & offline atmospheric engine", () => {
     expect(buildOfflineAtmosphericReply({ ...baseArgs, userMsg: "society rwa" })).toContain("Greenwood RWA");
     expect(buildOfflineAtmosphericReply({ ...baseArgs, userMsg: "cooking swaps" })).toContain("tadka");
     expect(buildOfflineAtmosphericReply({ ...baseArgs, userMsg: "general summary" })).toContain("Delhi NCR");
+  });
+
+  it("callGeminiModels with empty candidates array throws or returns falsy text", async () => {
+    const limiter = new RateLimiter({ maxRequests: 5, windowMs: 60000, cooldownMs: 0 });
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ candidates: [] })
+    });
+    const result = await callGeminiModels("AIzaTestKey123456", "ctx", "", "hi", { rateLimiter: limiter });
+    // Should either return error or falsy text
+    expect(!result.text || result.errorStatus).toBeTruthy();
+  });
+
+  it("fetchLiveAirQuality handles response with fewer than 22 hourly entries gracefully", async () => {
+    const shortTimes = ["2026-11-27T06:00", "2026-11-27T09:00", "2026-11-27T12:00"];
+    const shortAqi = [120, 100, 80];
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        current: { us_aqi: 100, pm2_5: 50, pm10: 80, nitrogen_dioxide: 20, sulphur_dioxide: 5, ozone: 20, carbon_monoxide: 300 },
+        hourly: { time: shortTimes, us_aqi: shortAqi }
+      })
+    });
+    const air = await fetchLiveAirQuality(28.6, 77.2);
+    expect(air.aqi).toBe(100);
+    expect(Array.isArray(air.trend)).toBe(true);
+    expect(air.trend.length).toBeGreaterThan(0);
+  });
+
+  it("requests &timezone=auto in Open-Meteo URL and aborts on fetchWithTimeout timeout", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        current: { us_aqi: 120, pm2_5: 60 },
+        hourly: { time: [], us_aqi: [] }
+      })
+    });
+    await fetchLiveAirQuality(28.6, 77.2);
+    expect(fetchSpy.mock.calls[0][0]).toContain("timezone=auto");
+
+    vi.useFakeTimers();
+    try {
+      vi.spyOn(globalThis, "fetch").mockImplementationOnce((_url, init) => {
+        return new Promise((_resolve, reject) => {
+          init.signal.addEventListener("abort", () => {
+            reject(Object.assign(new Error("Timed out"), { name: "AbortError" }));
+          });
+        });
+      });
+
+      const pending = fetchLiveAirQuality(28.6, 77.2, { bypassCache: true });
+      const assertion = expect(pending).rejects.toThrow("Timed out");
+      await vi.advanceTimersByTimeAsync(10000);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("parses markdown-fenced JSON in synthesizeCustomActionPlan", async () => {
+    const air = { aqi: 260, pm25: 140, pm10: 200, no2: 40, trend: [{ time: "6 AM", aqi: 280, pm25: 150 }] };
+    const metrics = computePersonalMetrics(air, DEFAULT_LIFESTYLE, {}, [], {});
+    const params = {
+      city: POPULAR_CITIES[0],
+      effectiveAirData: air,
+      aqiCategory: getAQICategory(air.aqi),
+      lifestyle: DEFAULT_LIFESTYLE,
+      routineBlocks: buildDailyRoutineBlocks(POPULAR_CITIES[0], air, DEFAULT_LIFESTYLE, "12:30 PM – 3:00 PM"),
+      safestWindowLabel: "12:30 PM – 3:00 PM",
+      roomSqFt: 150,
+      roomAchStats: computeRoomAchStats(150),
+      metrics,
+      societyName: "Greenwood RWA"
+    };
+
+    const limiter = new RateLimiter({ maxRequests: 5, windowMs: 60000, cooldownMs: 0 });
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        candidates: [{
+          content: {
+            parts: [{
+              text: "```json\n" + JSON.stringify({
+                headline: "Fenced Delhi Plan",
+                routine: "Seal 6-9 AM",
+                indoorHack: "Run HEPA",
+                ecoSwap: "Metro",
+                directImpact: "Saves 2 mg/day"
+              }) + "\n```"
+            }]
+          }
+        }]
+      })
+    });
+
+    const plan = await synthesizeCustomActionPlan(params, "AIzaTestKey123456", { rateLimiter: limiter });
+    expect(plan.headline).toBe("Fenced Delhi Plan");
+    expect(plan.source).toContain("Live");
   });
 });

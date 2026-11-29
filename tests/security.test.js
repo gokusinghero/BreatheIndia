@@ -6,6 +6,7 @@ import {
   loadStored,
   sanitizeAiOutput,
   sanitizeErrorMessage,
+  sanitizeLiveInput,
   sanitizeObjectDeep,
   sanitizeText,
   saveStored,
@@ -22,6 +23,12 @@ describe("Input sanitization, API key format & coordinate validation", () => {
   it("strips control characters, angle brackets, and clamps length", () => {
     expect(sanitizeText("  Delhi\n<script>alert(1)</script>  ", 30)).toBe("Delhi scriptalert(1)/script");
     expect(sanitizeText(12345)).toBe("");
+  });
+
+  it("preserves leading and trailing spaces in sanitizeLiveInput while stripping control chars and brackets", () => {
+    expect(sanitizeLiveInput("Greenwood   Residency ", 80)).toBe("Greenwood Residency ");
+    expect(sanitizeLiveInput(" <b>RWA</b>\n ", 80)).toBe(" bRWA/b ");
+    expect(sanitizeLiveInput(null)).toBe("");
   });
 
   it("validates latitude and longitude bounds and rejects empty/non-finite inputs", () => {
@@ -47,10 +54,15 @@ describe("Prototype pollution protection & schema-validated localStorage", () =>
     localStorage.clear();
   });
 
-  it("refuses to persist sensitive key names or credential-like values", () => {
-    expect(() => saveStored("vg_gemini_key", "AIzaSyFakeKey1234567890")).toThrow();
+  it("refuses to persist sensitive key names or credential-like values, while allowing benign hyphens", () => {
+    expect(() => saveStored("ap_gemini_key", "AIzaSyFakeKey1234567890")).toThrow();
     expect(() => saveStored("auth_token", "abc")).toThrow();
-    expect(() => saveStored("vg_notes", "AIzaSyFakeSecretValue12345")).toThrow();
+    expect(() => saveStored("ap_notes", "AIzaSyFakeSecretValue12345")).toThrow();
+    expect(() => saveStored("ap_notes", "sk-live1234567890abcd")).toThrow();
+
+    expect(() => saveStored("ap_society_name", "Task-Management")).not.toThrow();
+    expect(() => saveStored("ap_society_name", "Dusk-Apartments")).not.toThrow();
+    expect(JSON.parse(localStorage.getItem("ap_society_name"))).toBe("Dusk-Apartments");
   });
 
   it("recursively strips prototype-pollution keys and validates stored schemas", () => {
@@ -60,16 +72,16 @@ describe("Prototype pollution protection & schema-validated localStorage", () =>
     expect(Object.prototype.hasOwnProperty.call(cleaned.nested, "constructor")).toBe(false);
     expect(({}).polluted).toBeUndefined();
 
-    localStorage.setItem("vg_test_obj", '{"__proto__":{"polluted":true},"familySize":5}');
-    const loaded = loadStored("vg_test_obj", { familySize: 4 });
+    localStorage.setItem("ap_test_obj", '{"__proto__":{"polluted":true},"familySize":5}');
+    const loaded = loadStored("ap_test_obj", { familySize: 4 });
     expect(loaded.familySize).toBe(5);
     expect(({}).polluted).toBeUndefined();
 
-    localStorage.setItem("vg_room_sqft", '"bad-string"');
-    expect(loadStored("vg_room_sqft", 150, (v) => typeof v === "number")).toBe(150);
+    localStorage.setItem("ap_room_sqft", '"bad-string"');
+    expect(loadStored("ap_room_sqft", 150, (v) => typeof v === "number")).toBe(150);
 
-    localStorage.setItem("vg_broken_json", "{not-json");
-    expect(loadStored("vg_broken_json", { a: 1 })).toEqual({ a: 1 });
+    localStorage.setItem("ap_broken_json", "{not-json");
+    expect(loadStored("ap_broken_json", { a: 1 })).toEqual({ a: 1 });
   });
 
   it("validates persisted city, lifestyle, boolean map, and swap schemas", () => {
@@ -80,6 +92,8 @@ describe("Prototype pollution protection & schema-validated localStorage", () =>
     expect(isValidLifestyle({ familySize: 4, commuteKm: 12, commuteMode: "auto_bus" })).toBe(true);
     expect(isValidLifestyle({ familySize: 999 })).toBe(false);
     expect(isValidLifestyle({ commuteMode: "jetpack" })).toBe(false);
+    expect(isValidLifestyle({ hasKids: "yes" })).toBe(false);
+    expect(isValidLifestyle([])).toBe(false);
 
     expect(isValidBooleanMap({ doorTape: true, wetMop: false })).toBe(true);
     expect(isValidBooleanMap({ doorTape: "yes" })).toBe(false);
@@ -89,13 +103,13 @@ describe("Prototype pollution protection & schema-validated localStorage", () =>
   });
 
   it("clears all BreatheSafe India keys on user data deletion", () => {
-    saveStored("vg_city", { name: "Delhi" });
-    saveStored("vg_room", 180);
+    saveStored("ap_city", { name: "Delhi" });
+    saveStored("ap_room", 180);
     localStorage.setItem("other_app", "keep");
 
-    const removed = clearAllStored("vg_");
+    const removed = clearAllStored("ap_");
     expect(removed).toBe(2);
-    expect(localStorage.getItem("vg_city")).toBeNull();
+    expect(localStorage.getItem("ap_city")).toBeNull();
     expect(localStorage.getItem("other_app")).toBe("keep");
   });
 });

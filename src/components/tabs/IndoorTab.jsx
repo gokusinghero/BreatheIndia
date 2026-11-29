@@ -1,30 +1,29 @@
 import React from "react";
 import { CheckCircle2, XCircle, Zap } from "lucide-react";
-import { useAirPulse } from "../../context/AirPulseContext.jsx";
+import { usePreferences, useTelemetry, useUi } from "../../context/AirPulseContext.jsx";
 import { INDOOR_HACKS_DATA } from "../../data/lifestyleData.js";
+import SectionCard from "../common/SectionCard.jsx";
 import DiyPurifierCard from "../indoor/DiyPurifierCard.jsx";
 
 /**
  * Indoor Air Quality Hacks & Room ACH Simulator Tab.
  */
 export default function IndoorTab() {
+  const { city, effectiveAirData } = useTelemetry();
   const {
-    city,
-    effectiveAirData,
     indoorCategory,
     metrics,
     indoorActions,
     setIndoorActions,
-    showDiyGuide,
-    setShowDiyGuide,
     roomSqFt,
     setRoomSqFt,
-    roomAchStats,
-    askAiWithTopic
-  } = useAirPulse();
+    roomAchStats
+  } = usePreferences();
+  const { showDiyGuide, setShowDiyGuide, askAiWithTopic } = useUi();
+
   return (
     <div id="panel-indoor" role="tabpanel" aria-label="Indoor Hacks" className="space-y-6 animate-fadeIn">
-      <div className="p-6 md:p-8 rounded-3xl bg-[#161B19] border border-zinc-800 space-y-6">
+      <SectionCard className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-zinc-800">
           <div>
             <h2 className="font-display font-extrabold text-lg text-zinc-100">
@@ -95,26 +94,35 @@ export default function IndoorTab() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {INDOOR_HACKS_DATA.map((hack) => {
               const active = !!indoorActions[hack.key];
+              const titleId = `hack-title-${hack.key}`;
               return (
-                <label
+                <div
                   key={hack.key}
-                  className={`flex items-start gap-3 p-4 rounded-2xl border cursor-pointer transition-all ${
+                  className={`flex items-start gap-3 p-4 rounded-2xl border transition-all ${
                     active
                       ? "bg-teal-950/40 border-emerald-500/60 shadow-[0_0_15px_rgba(132,169,140,0.15)]"
                       : "bg-[#161B19] border-zinc-800 hover:border-emerald-500/40"
                   }`}
                 >
                   <input
+                    id={`hack-checkbox-${hack.key}`}
                     type="checkbox"
+                    aria-labelledby={titleId}
                     checked={active}
                     onChange={(e) =>
-                      setIndoorActions({ ...indoorActions, [hack.key]: e.target.checked })
+                      setIndoorActions((prev) => ({ ...prev, [hack.key]: e.target.checked }))
                     }
                     className="mt-1 h-4 w-4 rounded accent-emerald-500 cursor-pointer shrink-0"
                   />
                   <div className="flex-1 space-y-1.5">
                     <div className="flex items-start justify-between gap-2">
-                      <span className="text-xs font-bold text-zinc-100 leading-snug">{hack.title}</span>
+                      <label
+                        id={titleId}
+                        htmlFor={`hack-checkbox-${hack.key}`}
+                        className="text-xs font-bold text-zinc-100 leading-snug cursor-pointer"
+                      >
+                        {hack.title}
+                      </label>
                       <span className="font-mono text-[11px] font-extrabold text-teal-300 bg-teal-950/40 px-2 py-0.5 rounded-full border border-zinc-800 shrink-0">
                         {hack.badge}
                       </span>
@@ -127,12 +135,12 @@ export default function IndoorTab() {
                       </span>
                     </div>
                   </div>
-                </label>
+                </div>
               );
             })}
           </div>
         </div>
-      </div>
+      </SectionCard>
 
       <DiyPurifierCard
         effectiveAirData={effectiveAirData}

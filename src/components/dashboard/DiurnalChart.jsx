@@ -1,10 +1,15 @@
-import React from "react";
+import React, { memo } from "react";
 import { Sun } from "lucide-react";
+
+const CHART_MAX_AQI = 380;
+const BAR_MIN_HEIGHT_PCT = 22;
+const BAR_MAX_HEIGHT_PCT = 95;
+const CHART_SLOT_COUNT = 6;
 
 /**
  * 24-Hour Smog Dispersion Flow bar chart with peak and safest window highlights.
  */
-export default function DiurnalChart({ trend, peakPoint, safestPoint, safestWindowLabel }) {
+function DiurnalChart({ trend, peakPoint, safestPoint, safestWindowLabel }) {
   return (
     <div className="lg:col-span-7 bg-[#161B19]/90 p-5 rounded-2xl border border-zinc-800 space-y-4">
       <div className="flex items-center justify-between pb-2 border-b border-zinc-800 flex-wrap gap-2">
@@ -24,10 +29,13 @@ export default function DiurnalChart({ trend, peakPoint, safestPoint, safestWind
 
       <div className="pt-6 pb-2" role="region" aria-label="24-hour AQI trajectory chart">
         <ul className="grid grid-cols-6 gap-2 sm:gap-3 items-end h-48">
-          {trend.slice(0, 6).map((point) => {
-            const isPeak = point.aqi === peakPoint.aqi;
-            const isSafe = point.aqi === safestPoint.aqi && !isPeak;
-            const heightPct = Math.min(95, Math.max(22, (point.aqi / 380) * 100));
+          {trend.slice(0, CHART_SLOT_COUNT).map((point) => {
+            const isPeak = point.time === peakPoint.time;
+            const isSafe = point.time === safestPoint.time && !isPeak;
+            const heightPct = Math.min(
+              BAR_MAX_HEIGHT_PCT,
+              Math.max(BAR_MIN_HEIGHT_PCT, (point.aqi / CHART_MAX_AQI) * 100)
+            );
 
             return (
               <li
@@ -37,7 +45,7 @@ export default function DiurnalChart({ trend, peakPoint, safestPoint, safestWind
               >
                 {isPeak ? (
                   <div className="mb-2 flex flex-col items-center">
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-mono font-bold shadow-[0_0_15px_rgba(132,169,140,0.8)] whitespace-nowrap">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-700 text-white text-[10px] font-mono font-bold shadow-[0_0_15px_rgba(132,169,140,0.8)] whitespace-nowrap">
                       Peak {point.aqi}
                     </span>
                     <div
@@ -83,3 +91,5 @@ export default function DiurnalChart({ trend, peakPoint, safestPoint, safestWind
     </div>
   );
 }
+
+export default memo(DiurnalChart);

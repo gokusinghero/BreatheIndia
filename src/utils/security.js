@@ -6,16 +6,36 @@
 
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const SECRET_KEY_NAME_RE = /key|token|secret|password/i;
-const SECRET_VALUE_RE = /AIza[0-9A-Za-z\-_]{16,}|sk-[0-9A-Za-z\-_]{10,}|Bearer\s+[0-9A-Za-z\-_.]{8,}/i;
+const SECRET_VALUE_PATTERNS = [
+  /AIza[0-9A-Za-z\-_]{16,}/,
+  /(?:^|[\s"':=])sk-[0-9A-Za-z\-_]{10,}/,
+  /Bearer\s+[0-9A-Za-z\-_.]{8,}/i
+];
 
 /**
- * Strip control characters and angle brackets, normalize whitespace, and clamp length.
- * Does NOT trim — trimming should happen at submit time, not during onChange.
+ * Strip control characters and angle brackets, normalize whitespace, trim, and clamp length.
  * @param {unknown} input
  * @param {number} [maxLength=80]
  * @returns {string}
  */
 export function sanitizeText(input, maxLength = 80) {
+  if (typeof input !== "string") return "";
+  return input
+    .replace(/[\u0000-\u001F\u007F]/g, " ")
+    .replace(/[<>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength);
+}
+
+/**
+ * Sanitize controlled text input while typing: strips control characters and angle brackets,
+ * collapses repeated whitespace into single spaces without trimming edges, and clamps length.
+ * @param {unknown} input
+ * @param {number} [maxLength=80]
+ * @returns {string}
+ */
+export function sanitizeLiveInput(input, maxLength = 80) {
   if (typeof input !== "string") return "";
   return input
     .replace(/[\u0000-\u001F\u007F]/g, " ")
@@ -118,7 +138,7 @@ export function saveStored(key, value) {
     throw new Error("Refusing to persist sensitive key material in localStorage.");
   }
   const serialized = JSON.stringify(value);
-  if (SECRET_VALUE_RE.test(serialized)) {
+  if (SECRET_VALUE_PATTERNS.some((re) => re.test(serialized))) {
     throw new Error("Refusing to persist credential-like values in localStorage.");
   }
   try {
@@ -204,7 +224,7 @@ export function sanitizeErrorMessage(err) {
   const raw = err instanceof Error ? err.message : String(err || "Unexpected error");
   return raw
     .replace(/AIza[0-9A-Za-z\-_]{16,}/g, "[REDACTED_KEY]")
-    .replace(/sk-[0-9A-Za-z\-_]{10,}/g, "[REDACTED_KEY]")
+    .replace(/(^|[\s"':=])sk-[0-9A-Za-z\-_]{10,}/g, "$1[REDACTED_KEY]")
     .replace(/Bearer\s+[0-9A-Za-z\-_.]+/gi, "Bearer [REDACTED]")
     .replace(/([?&](?:key|token|api_key)=)[^&\s]+/gi, "$1[REDACTED]")
     .slice(0, 180);

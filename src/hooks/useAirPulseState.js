@@ -7,9 +7,13 @@ import {
   computeRwaMetrics
 } from "../utils/metrics.js";
 import { clearAllStored } from "../utils/security.js";
+import { cancelAndSuppressStorageWrites } from "./useDebouncedStorage.js";
 import { useAiCopilot } from "./useAiCopilot.js";
 import { useAirTelemetry } from "./useAirTelemetry.js";
 import { useHouseholdPreferences } from "./useHouseholdPreferences.js";
+
+const TOAST_DURATION_MS = 3200;
+const COPY_FEEDBACK_MS = 2500;
 
 /**
  * Root BreatheSafe India state hook composing telemetry, household preferences,
@@ -36,7 +40,7 @@ export function useAirPulseState() {
   const showToast = useCallback((msg) => {
     setToastMsg(msg);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setToastMsg(null), 3200);
+    toastTimerRef.current = setTimeout(() => setToastMsg(null), TOAST_DURATION_MS);
   }, []);
 
   const telemetry = useAirTelemetry(showToast);
@@ -95,6 +99,7 @@ export function useAirPulseState() {
   );
 
   const ai = useAiCopilot({
+    initialCityName: telemetry.city.name,
     city: telemetry.city,
     locationProfile: telemetry.locationProfile,
     effectiveAirData: telemetry.effectiveAirData,
@@ -116,56 +121,91 @@ export function useAirPulseState() {
   });
 
   const copyToClipboard = useCallback(
-    (key, text) => {
-      navigator.clipboard?.writeText(text);
-      setCopiedKey(key);
-      showToast("Copied message to clipboard!");
+    async (key, text) => {
+      try {
+        if (!navigator.clipboard?.writeText) {
+          throw new Error("Clipboard unavailable");
+        }
+        await navigator.clipboard.writeText(text);
+        setCopiedKey(key);
+        showToast("Copied message to clipboard!");
+      } catch {
+        showToast("Clipboard access denied");
+      }
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = setTimeout(() => setCopiedKey(null), 2500);
+      copyTimerRef.current = setTimeout(() => setCopiedKey(null), COPY_FEEDBACK_MS);
     },
     [showToast]
   );
 
+  const { resetTelemetry } = telemetry;
+  const { resetPreferences } = prefs;
+  const { resetAiState, handleSendMessage } = ai;
+
   const handleClearAllData = useCallback(() => {
     clearAllStored("ap_");
-    telemetry.resetTelemetry();
-    prefs.resetPreferences();
-    ai.resetAiState();
+    cancelAndSuppressStorageWrites();
+    resetTelemetry();
+    resetPreferences();
+    resetAiState();
     setIsPrivacyOpen(false);
     showToast("Cleared all saved local preferences and session data.");
-  }, [telemetry, prefs, ai, showToast]);
+  }, [resetTelemetry, resetPreferences, resetAiState, showToast]);
 
   const askAiWithTopic = useCallback(
     (topic) => {
       setActiveTab("ai");
-      ai.handleSendMessage(topic);
+      handleSendMessage(topic);
     },
-    [ai.handleSendMessage]
+    [handleSendMessage]
   );
 
-  return {
-    ...telemetry,
-    ...prefs,
-    ...ai,
-    isSearchOpen,
-    setIsSearchOpen,
-    isPrivacyOpen,
-    setIsPrivacyOpen,
-    activeTab,
-    setActiveTab,
-    showDiyGuide,
-    setShowDiyGuide,
-    toastMsg,
-    showToast,
-    copiedKey,
-    copyToClipboard,
-    handleClearAllData,
-    askAiWithTopic,
-    metrics,
-    indoorCategory,
-    routineBlocks,
-    completedRoutineCount,
-    roomAchStats,
-    rwaMetrics
-  };
+  return useMemo(
+    () => ({
+      ...telemetry,
+      ...prefs,
+      ...ai,
+      isSearchOpen,
+      setIsSearchOpen,
+      isPrivacyOpen,
+      setIsPrivacyOpen,
+      activeTab,
+      setActiveTab,
+      showDiyGuide,
+      setShowDiyGuide,
+      toastMsg,
+      showToast,
+      copiedKey,
+      copyToClipboard,
+      handleClearAllData,
+      askAiWithTopic,
+      metrics,
+      indoorCategory,
+      routineBlocks,
+      completedRoutineCount,
+      roomAchStats,
+      rwaMetrics
+    }),
+    [
+      telemetry,
+      prefs,
+      ai,
+      isSearchOpen,
+      isPrivacyOpen,
+      activeTab,
+      showDiyGuide,
+      toastMsg,
+      showToast,
+      copiedKey,
+      copyToClipboard,
+      handleClearAllData,
+      askAiWithTopic,
+      metrics,
+      indoorCategory,
+      routineBlocks,
+      completedRoutineCount,
+      roomAchStats,
+      rwaMetrics
+    ]
+  );
 }

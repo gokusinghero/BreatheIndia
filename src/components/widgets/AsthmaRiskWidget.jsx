@@ -1,10 +1,18 @@
-import React from "react";
+import React, { memo } from "react";
+
+const SEVERE_PEFR_AQI = 300;
+const MODERATE_PEFR_AQI = 200;
 
 /**
  * Respiratory & Bronchial Precaution Protocol widget.
  */
-export function AsthmaRiskWidget({ airData, protectedIndoorAQI }) {
-  const pefrDropPct = airData.aqi > 300 ? "18–25%" : airData.aqi > 200 ? "12–17%" : "5–10%";
+function AsthmaRiskWidgetComponent({ airData, protectedIndoorAQI }) {
+  const pefrDropPct =
+    airData.aqi > SEVERE_PEFR_AQI
+      ? "18–25%"
+      : airData.aqi > MODERATE_PEFR_AQI
+      ? "12–17%"
+      : "5–10%";
   return (
     <div className="p-5 rounded-2xl bg-[#161B19] border border-zinc-800 space-y-3 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -30,3 +38,5 @@ export function AsthmaRiskWidget({ airData, protectedIndoorAQI }) {
     </div>
   );
 }
+
+export const AsthmaRiskWidget = memo(AsthmaRiskWidgetComponent);

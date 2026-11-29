@@ -4,6 +4,7 @@
  */
 
 import { COMMUTE_OPTIONS, ECO_SWAPS_DATA, HOME_OPTIONS } from "../data/lifestyleData.js";
+import { SCIENTIFIC_CONSTANTS } from "./metrics.js";
 import { validateCoordinates } from "./security.js";
 
 const VALID_COMMUTE_IDS = new Set(COMMUTE_OPTIONS.map((c) => c.id));
@@ -36,13 +37,21 @@ export function isValidLifestyle(val) {
   if (!val || typeof val !== "object" || Array.isArray(val)) return false;
   const familyOk =
     val.familySize === undefined ||
-    (typeof val.familySize === "number" && val.familySize >= 1 && val.familySize <= 20);
+    (typeof val.familySize === "number" &&
+      val.familySize >= SCIENTIFIC_CONSTANTS.MIN_FAMILY_SIZE &&
+      val.familySize <= SCIENTIFIC_CONSTANTS.MAX_FAMILY_SIZE);
   const commuteKmOk =
     val.commuteKm === undefined ||
-    (typeof val.commuteKm === "number" && val.commuteKm >= 1 && val.commuteKm <= 100);
+    (typeof val.commuteKm === "number" &&
+      val.commuteKm >= SCIENTIFIC_CONSTANTS.MIN_COMMUTE_KM &&
+      val.commuteKm <= SCIENTIFIC_CONSTANTS.MAX_COMMUTE_KM);
   const commuteOk = val.commuteMode === undefined || VALID_COMMUTE_IDS.has(val.commuteMode);
   const homeOk = val.homeType === undefined || VALID_HOME_IDS.has(val.homeType);
   const cookingOk = val.cookingStyle === undefined || VALID_COOKING_STYLES.has(val.cookingStyle);
+  const boolFields = ['hasKids', 'hasSeniors', 'hasAsthma', 'burnsIncense'];
+  for (const f of boolFields) {
+    if (val[f] !== undefined && typeof val[f] !== 'boolean') return false;
+  }
   return familyOk && commuteKmOk && commuteOk && homeOk && cookingOk;
 }
 

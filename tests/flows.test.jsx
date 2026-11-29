@@ -1,15 +1,20 @@
 import React, { useState } from "react";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+
+configure({ asyncUtilTimeout: 5000 });
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AirPulseApp from "../src/AirPulseApp.jsx";
 import ErrorBoundary from "../src/components/ErrorBoundary.jsx";
 import Modal from "../src/components/common/Modal.jsx";
+import WhatsAppLink from "../src/components/common/WhatsAppLink.jsx";
 import { useDebouncedStorage } from "../src/hooks/useDebouncedStorage.js";
+import { clearAirQualityCache } from "../src/services/airQualityApi.js";
 import { aiRateLimiter } from "../src/services/geminiApi.js";
 
 describe("BreatheSafe India Interactive User Flows", () => {
   beforeEach(() => {
     localStorage.clear();
+    clearAirQualityCache();
     vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -85,17 +90,17 @@ describe("BreatheSafe India Interactive User Flows", () => {
     });
   });
 
-  it("toggles Daily Routine, Indoor Hacks + DIY guide + room slider, Eco Swaps, and RWA pledges", () => {
+  it("toggles Daily Routine, Indoor Hacks + DIY guide + room slider, Eco Swaps, and RWA pledges", async () => {
     render(<AirPulseApp />);
 
     fireEvent.click(screen.getAllByRole("tab", { name: /Daily Routine/i })[0]);
-    const morningCard = screen.getByRole("button", { name: /Morning Inversion Lockdown/i });
+    const morningCard = await screen.findByRole("button", { name: /Morning Inversion Lockdown/i });
     expect(morningCard).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(morningCard);
     expect(morningCard).toHaveAttribute("aria-pressed", "false");
 
     fireEvent.click(screen.getAllByRole("tab", { name: /Indoor Hacks/i })[0]);
-    const hepaCheckbox = screen.getByRole("checkbox", { name: /Run HEPA Purifier/i });
+    const hepaCheckbox = await screen.findByRole("checkbox", { name: /Run HEPA Purifier/i });
     fireEvent.click(hepaCheckbox);
     expect(hepaCheckbox).toBeChecked();
 
@@ -107,12 +112,12 @@ describe("BreatheSafe India Interactive User Flows", () => {
     expect(screen.getByText(/250 sq ft/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getAllByRole("tab", { name: /Eco Swaps/i })[0]);
-    const metroSwap = screen.getByRole("button", { name: /Low-Emission Commute/i });
+    const metroSwap = await screen.findByRole("button", { name: /Low-Emission Commute/i });
     fireEvent.click(metroSwap);
     expect(metroSwap).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(screen.getAllByRole("tab", { name: /Community/i })[0]);
-    const idlingPledge = screen.getByRole("button", { name: /No-Idling Gate Zone/i });
+    const idlingPledge = await screen.findByRole("button", { name: /No-Idling Gate Zone/i });
     fireEvent.click(idlingPledge);
     expect(idlingPledge).toHaveAttribute("aria-pressed", "true");
   });
@@ -122,7 +127,7 @@ describe("BreatheSafe India Interactive User Flows", () => {
 
     fireEvent.click(screen.getAllByRole("tab", { name: /AI Co-Pilot/i })[0]);
 
-    fireEvent.click(screen.getByRole("button", { name: /Synthesize Full Action Plan/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /Synthesize Full Action Plan/i }));
     await waitFor(() => {
       expect(screen.getByText(/1\. Low-Emission Daily Routine/i)).toBeInTheDocument();
     });
@@ -412,5 +417,206 @@ describe("BreatheSafe India Interactive User Flows", () => {
       configurable: true,
       value: originalGeo
     });
+  });
+});
+
+describe("Additional edge-case tests", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    clearAirQualityCache();
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        current: {
+          us_aqi: 160,
+          pm2_5: 90,
+          pm10: 120,
+          nitrogen_dioxide: 30,
+          sulphur_dioxide: 10,
+          ozone: 25,
+          carbon_monoxide: 350
+        },
+        hourly: { time: [], us_aqi: [] },
+        results: []
+      })
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it("WhatsAppLink produces a correctly-encoded href", () => {
+    const text = "Hello & <World> PM2.5=75µg/m³";
+    const { container } = render(<WhatsAppLink text={text} label="Share" />);
+    const link = container.querySelector("a");
+    expect(link).toBeTruthy();
+    expect(link.href).toContain("https://wa.me/");
+    expect(link.href).toContain(encodeURIComponent(text));
+  });
+
+  it("TelemetryHeroCard Share/copy button click does not throw", async () => {
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) }
+    });
+    render(<AirPulseApp />);
+    // The copy button is in the RoutineTab; navigate there
+    fireEvent.click(screen.getAllByRole("tab", { name: /Daily Routine/i })[0]);
+    const shareBtn = await screen.findByRole("button", { name: /Share Routine/i });
+    expect(() => fireEvent.click(shareBtn)).not.toThrow();
+  });
+
+  it("RoutineTab renders without crashing with mock AQI context", async () => {
+    render(<AirPulseApp />);
+    fireEvent.click(screen.getAllByRole("tab", { name: /Daily Routine/i })[0]);
+    expect(await screen.findByText(/Low-Emission Daily Defense Routine/i)).toBeInTheDocument();
+    expect(screen.getByText(/24-Hour Diurnal Dispersion Windows/i)).toBeInTheDocument();
+  });
+
+  it("supports vertical ArrowDown/ArrowUp tablist keyboard navigation", () => {
+    render(<AirPulseApp />);
+    const dashboardTab = screen.getAllByRole("tab", { name: /Dashboard/i })[0];
+    const routineTab = screen.getAllByRole("tab", { name: /Daily Routine/i })[0];
+
+    fireEvent.keyDown(dashboardTab, { key: "ArrowDown" });
+    expect(routineTab).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.keyDown(routineTab, { key: "ArrowUp" });
+    expect(dashboardTab).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("preserves spaces while typing in societyName and trims on blur", async () => {
+    render(<AirPulseApp />);
+    fireEvent.click(screen.getAllByRole("tab", { name: /Community/i })[0]);
+    const input = await screen.findByLabelText(/Society or RWA Name/i);
+
+    fireEvent.change(input, { target: { value: "Greenwood  Residency " } });
+    expect(input).toHaveValue("Greenwood Residency ");
+
+    fireEvent.blur(input);
+    expect(input).toHaveValue("Greenwood Residency");
+  });
+
+  it("keeps localStorage empty 300ms after Clear All Local Data even when state was modified", async () => {
+    render(<AirPulseApp />);
+    const seniorBtn = screen.getByRole("button", { name: /Senior Citizens/i });
+    fireEvent.click(seniorBtn);
+
+    await new Promise((r) => setTimeout(r, 250));
+    expect(localStorage.getItem("ap_lifestyle_profile")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /Privacy, Terms & Clear Data/i }));
+    const clearBtn = await screen.findByRole("button", { name: /Clear All Local Data/i });
+    fireEvent.click(clearBtn);
+
+    await new Promise((r) => setTimeout(r, 300));
+    const apKeys = Object.keys(localStorage).filter((k) => k.startsWith("ap_"));
+    expect(apKeys).toEqual([]);
+  });
+
+  it("displays API error state UI in CitySearchModal when search fails", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Network down"));
+    render(<AirPulseApp />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Change City/i }));
+    const searchInput = await screen.findByLabelText(/Search for a city/i);
+    fireEvent.change(searchInput, { target: { value: "Pune" } });
+
+    await waitFor(() => {
+      expect(screen.getByText(/City search is temporarily unavailable/i)).toBeInTheDocument();
+    });
+  });
+
+  it("maintains Modal input focus stability across parent re-renders", async () => {
+    function ModalParentHarness() {
+      const [count, setCount] = useState(0);
+      return (
+        <div>
+          <button type="button" onClick={() => setCount((c) => c + 1)}>
+            Re-render {count}
+          </button>
+          <Modal isOpen={true} onClose={() => {}} titleId="test-modal-title">
+            <h2 id="test-modal-title">Test Modal</h2>
+            <button type="button">First Button</button>
+            <input aria-label="Modal Input" />
+          </Modal>
+        </div>
+      );
+    }
+
+    render(<ModalParentHarness />);
+    await new Promise((r) => setTimeout(r, 40));
+    const input = screen.getByLabelText("Modal Input");
+    input.focus();
+    expect(document.activeElement).toBe(input);
+
+    fireEvent.click(screen.getByRole("button", { name: /Re-render/i }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("shows error toast when clipboard is unavailable or rejects writeText", async () => {
+    const originalClipboard = navigator.clipboard;
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: undefined
+    });
+
+    const { unmount } = render(<AirPulseApp />);
+    fireEvent.click(screen.getAllByRole("tab", { name: /Daily Routine/i })[0]);
+    const shareBtn = await screen.findByRole("button", { name: /Share Routine/i });
+    fireEvent.click(shareBtn);
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).toMatch(/Clipboard access denied/i);
+    });
+    unmount();
+
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: vi.fn().mockRejectedValue(new Error("Denied")) }
+    });
+    render(<AirPulseApp />);
+    fireEvent.click(screen.getAllByRole("tab", { name: /Daily Routine/i })[0]);
+    fireEvent.click(await screen.findByRole("button", { name: /Share Routine/i }));
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).toMatch(/Clipboard access denied/i);
+    });
+
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: originalClipboard
+    });
+  });
+
+  it("updates HouseholdProfilerCard metrics on familySize, commuteKm, hasKids, and burnsIncense changes", () => {
+    render(<AirPulseApp />);
+
+    const familySlider = screen.getByLabelText(/Family Members/i);
+    fireEvent.change(familySlider, { target: { value: "7" } });
+    expect(screen.getByText(/Direct Impact \(7-Member Household\)/i)).toBeInTheDocument();
+
+    const commuteSlider = screen.getByLabelText(/Daily Commute Distance/i);
+    fireEvent.change(commuteSlider, { target: { value: "30" } });
+    expect(screen.getByText(/30 km\/day/i)).toBeInTheDocument();
+
+    const kidsBtn = screen.getByRole("button", { name: /School Kids/i });
+    const initialPressed = kidsBtn.getAttribute("aria-pressed") === "true";
+    fireEvent.click(kidsBtn);
+    expect(kidsBtn).toHaveAttribute("aria-pressed", String(!initialPressed));
+
+    const incenseBtn = screen.getByRole("button", { name: /Daily Agarbatti \/ Dhoop/i });
+    const initialIncense = incenseBtn.getAttribute("aria-pressed") === "true";
+    fireEvent.click(incenseBtn);
+    expect(incenseBtn).toHaveAttribute("aria-pressed", String(!initialIncense));
+  });
+
+  it("updates CommunityTab collective metrics when flatCount slider changes", async () => {
+    render(<AirPulseApp />);
+    fireEvent.click(screen.getAllByRole("tab", { name: /Community/i })[0]);
+
+    const flatSlider = await screen.findByLabelText(/Participating Households \/ Flats/i);
+    fireEvent.change(flatSlider, { target: { value: "150" } });
+    expect(screen.getByText(/150 Flats \(~5 Gates\)/i)).toBeInTheDocument();
   });
 });

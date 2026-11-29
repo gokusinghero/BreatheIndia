@@ -1,23 +1,46 @@
-import React, { useState } from "react";
+import React, { memo, useState } from "react";
+
+const TRANSIT_MODE_FACTORS = {
+  rickshaw: 1.5,
+  bus: 1.25,
+  metro: 0.65,
+  car: 0.7
+};
+const TRANSIT_MODES = [
+  { id: "rickshaw", label: "Open Rickshaw" },
+  { id: "bus", label: "School Bus" },
+  { id: "metro", label: "Metro Rail" },
+  { id: "car", label: "AC Car (Recirc)" }
+];
+const YOUNG_CHILD_AGE_CUTOFF = 10;
+const YOUNG_CHILD_VENTILATION_FACTOR = 1.45;
+const OLDER_CHILD_VENTILATION_FACTOR = 1.2;
+const PEDIATRIC_MINUTE_VENTILATION_M3_HR = 0.55;
+const N95_PENETRATION_FACTOR = 0.18;
+const UNMASKED_PENETRATION_FACTOR = 1.0;
+const MINUTES_PER_HOUR = 60;
 
 /**
  * Pediatric Commute Lung Deposition Simulator widget.
  */
-export function PediatricExposureWidget({ city, airData }) {
+function PediatricExposureWidgetComponent({ city, airData }) {
   const [age, setAge] = useState(8);
   const [commuteMins, setCommuteMins] = useState(40);
   const [transit, setTransit] = useState("bus");
   const [hasN95, setHasN95] = useState(true);
 
-  const modeFactor = { rickshaw: 1.5, bus: 1.25, metro: 0.65, car: 0.7 }[transit];
-  const ageFactor = age <= 10 ? 1.45 : 1.2;
-  const maskFactor = hasN95 ? 0.18 : 1.0;
-  const inhaledUg = Math.round(
-    airData.pm25 * (commuteMins / 60) * 0.55 * modeFactor * ageFactor * maskFactor
-  );
-  const unmaskedUg = Math.round(
-    airData.pm25 * (commuteMins / 60) * 0.55 * modeFactor * ageFactor
-  );
+  const modeFactor = TRANSIT_MODE_FACTORS[transit];
+  const ageFactor =
+    age <= YOUNG_CHILD_AGE_CUTOFF ? YOUNG_CHILD_VENTILATION_FACTOR : OLDER_CHILD_VENTILATION_FACTOR;
+  const maskFactor = hasN95 ? N95_PENETRATION_FACTOR : UNMASKED_PENETRATION_FACTOR;
+  const baseDoseUg =
+    airData.pm25 *
+    (commuteMins / MINUTES_PER_HOUR) *
+    PEDIATRIC_MINUTE_VENTILATION_M3_HR *
+    modeFactor *
+    ageFactor;
+  const inhaledUg = Math.round(baseDoseUg * maskFactor);
+  const unmaskedUg = Math.round(baseDoseUg);
 
   return (
     <div className="p-5 rounded-2xl bg-[#161B19] border border-zinc-800 space-y-4">
@@ -77,12 +100,7 @@ export function PediatricExposureWidget({ city, airData }) {
         <div className="space-y-2.5">
           <span className="text-zinc-200 block">Transit Mode:</span>
           <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Child transit mode">
-            {[
-              { id: "rickshaw", label: "Open Rickshaw" },
-              { id: "bus", label: "School Bus" },
-              { id: "metro", label: "Metro Rail" },
-              { id: "car", label: "AC Car (Recirc)" }
-            ].map((m) => (
+            {TRANSIT_MODES.map((m) => (
               <button
                 key={m.id}
                 type="button"
@@ -114,3 +132,5 @@ export function PediatricExposureWidget({ city, airData }) {
     </div>
   );
 }
+
+export const PediatricExposureWidget = memo(PediatricExposureWidgetComponent);

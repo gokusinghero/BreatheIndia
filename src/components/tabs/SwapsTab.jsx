@@ -1,23 +1,19 @@
 import React from "react";
 import { Check, CheckCircle2, Star, X } from "lucide-react";
-import { useAirPulse } from "../../context/AirPulseContext.jsx";
+import { usePreferences, useTelemetry } from "../../context/AirPulseContext.jsx";
 import { ECO_SWAPS_DATA } from "../../data/lifestyleData.js";
+import SectionCard from "../common/SectionCard.jsx";
 
 /**
  * Sustainable Alternatives & Direct Impact Explorer Tab.
  */
 export default function SwapsTab() {
-  const {
-    city,
-    locationProfile,
-    lifestyle,
-    metrics,
-    adoptedSwaps,
-    toggleEcoSwap
-  } = useAirPulse();
+  const { city, locationProfile } = useTelemetry();
+  const { lifestyle, metrics, adoptedSwaps, toggleEcoSwap } = usePreferences();
+
   return (
     <div id="panel-swaps" role="tabpanel" aria-label="Eco Swaps" className="space-y-6 animate-fadeIn">
-      <div className="p-6 md:p-8 rounded-3xl bg-[#161B19] border border-zinc-800 space-y-5">
+      <SectionCard className="space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-zinc-800">
           <div>
             <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-300 font-bold">
@@ -64,13 +60,12 @@ export default function SwapsTab() {
                 (lifestyle.homeType === "ground_roadside" ||
                   locationProfile.regionType === "indo-gangetic" ||
                   locationProfile.regionType === "industrial"));
+            const titleId = `swap-title-${swap.id}`;
+
             return (
-              <button
+              <div
                 key={swap.id}
-                type="button"
-                aria-pressed={isAdopted}
-                onClick={() => toggleEcoSwap(swap.id)}
-                className={`w-full text-left p-5 rounded-2xl border cursor-pointer transition-all flex flex-col justify-between space-y-3 ${
+                className={`p-5 rounded-2xl border transition-all flex flex-col justify-between space-y-3 ${
                   isAdopted
                     ? "bg-teal-950/30 border-emerald-500/60 shadow-[0_0_20px_rgba(132,169,140,0.15)]"
                     : "bg-[#161B19] border-zinc-800 hover:border-emerald-500/60"
@@ -79,7 +74,10 @@ export default function SwapsTab() {
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-teal-300 bg-teal-950/40 px-2.5 py-0.5 rounded-full border border-zinc-800">
+                      <span
+                        id={titleId}
+                        className="text-[11px] font-mono font-bold uppercase tracking-wider text-teal-300 bg-teal-950/40 px-2.5 py-0.5 rounded-full border border-zinc-800"
+                      >
                         {swap.category}
                       </span>
                       {isTopMatch && (
@@ -89,26 +87,36 @@ export default function SwapsTab() {
                         </span>
                       )}
                     </div>
-                    <span
-                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border flex items-center gap-1 ${
+                    <button
+                      type="button"
+                      aria-pressed={isAdopted}
+                      aria-labelledby={titleId}
+                      onClick={() => toggleEcoSwap(swap.id)}
+                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border flex items-center gap-1 cursor-pointer transition-colors ${
                         isAdopted
                           ? "bg-teal-900/50 border-emerald-400 text-emerald-200"
-                          : "bg-[#1C2320] border-zinc-800 text-zinc-300"
+                          : "bg-[#1C2320] border-zinc-800 text-zinc-300 hover:text-white"
                       }`}
                     >
                       {isAdopted && <CheckCircle2 size={11} aria-hidden="true" />}
                       <span>{isAdopted ? "Adopted" : "Adopt Swap"}</span>
-                    </span>
+                    </button>
                   </div>
 
                   <div className="space-y-1">
                     <span className="text-xs text-zinc-300 line-through flex items-center gap-1.5">
                       <X size={12} className="text-red-300 shrink-0" aria-hidden="true" />
-                      <span>{swap.from}</span>
+                      <span>
+                        <span className="sr-only">Replace: </span>
+                        {swap.from}
+                      </span>
                     </span>
                     <span className="text-sm font-bold text-zinc-100 flex items-center gap-1.5">
                       <Check size={14} className="text-emerald-300 shrink-0" aria-hidden="true" />
-                      <span>{swap.to}</span>
+                      <span>
+                        <span className="sr-only">With: </span>
+                        {swap.to}
+                      </span>
                     </span>
                   </div>
 
@@ -119,11 +127,11 @@ export default function SwapsTab() {
                   <span className="font-mono font-bold text-emerald-300">{swap.impactBadge}</span>
                   <span className="font-mono text-zinc-300">{swap.rupeeDeltaMonth}</span>
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
-      </div>
+      </SectionCard>
     </div>
   );
 }

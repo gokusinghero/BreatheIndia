@@ -1,107 +1,145 @@
-import React from "react";
+import React, { memo, useMemo } from "react";
 import { Activity, Flame, Sparkles, Sun, Wind } from "lucide-react";
+
+const WHO_PM25_24H_UG = 15;
+const WHO_PM10_24H_UG = 45;
+const SEVERE_WALK_AQI_THRESHOLD = 200;
+
+/**
+ * Renders an individual pollutant metric tile in the multi-pollutant telemetry grid.
+ */
+function PollutantTile({ label, value, icon: Icon, iconClass, subtext, subClass }) {
+  return (
+    <div className="p-4 rounded-2xl bg-[#161B19] border border-zinc-800 hover:border-emerald-500/60 transition-all">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-mono text-zinc-300">{label}</span>
+        <Icon size={14} className={iconClass} aria-hidden="true" />
+      </div>
+      <span className="font-mono font-bold text-2xl md:text-3xl text-zinc-100 block my-1">
+        {value}
+      </span>
+      <span className={`text-xs ${subClass}`}>{subtext}</span>
+    </div>
+  );
+}
 
 /**
  * 10-Second Tailored Protocol Verdicts and Multi-Pollutant Telemetry Bento grid.
  */
-export default function ProtocolAndPollutantsGrid({
+function ProtocolAndPollutantsGrid({
   effectiveAirData,
   aqiCategory,
   lifestyle,
   metrics,
   safestWindowLabel
 }) {
-  const verdictCards = [
-    {
-      step: "01 / MORNING WALK",
-      badge: aqiCategory.walkVerdict,
-      badgeClass: aqiCategory.walkVerdictColor,
-      title: aqiCategory.walk,
-      note:
-        lifestyle.hasAsthma || lifestyle.hasSeniors
-          ? "Priority alert for seniors/asthma: exercise strictly indoors until afternoon sun."
-          : effectiveAirData.aqi > 200
-          ? "Shift cardio indoors. Deep inhalation of PM2.5 bypasses nasal cilia."
-          : "Safe for regular outdoor jogging and morning strolls."
-    },
-    {
-      step: `02 / ${lifestyle.hasKids ? "KIDS & COMMUTE" : "TRANSIT SHIELD"}`,
-      badge: aqiCategory.schoolVerdict,
-      badgeClass: aqiCategory.schoolVerdictColor,
-      title: aqiCategory.mask,
-      note: `${metrics.commuteObj.note}. ${
-        lifestyle.hasKids ? "Fasten child N95 before school bus queue." : "Keep nose-clip sealed."
-      }`
-    },
-    {
-      step: "03 / VENTILATION",
-      badge: aqiCategory.windowsVerdict,
-      badgeClass: aqiCategory.windowsVerdictColor,
-      title: aqiCategory.windows,
-      note: (
-        <>
-          Safest flush window today:{" "}
-          <strong className="text-emerald-300">{safestWindowLabel}</strong>.
-        </>
-      )
-    },
-    {
-      step: "04 / INDOOR SHIELD",
-      badge: `~${metrics.protectedIndoorAQI} AQI`,
-      badgeClass: "bg-emerald-950/50 text-emerald-200 border-zinc-800",
-      title: `Purifier: ${aqiCategory.purifierSpeed}`,
-      note: (
-        <>
-          Your active indoor hacks cut indoor smog by{" "}
-          <strong className="text-emerald-300">
-            {Math.max(0, metrics.unshieldedIndoorAQI - metrics.protectedIndoorAQI)} AQI
-          </strong>
-          .
-        </>
-      )
-    }
-  ];
+  const verdictCards = useMemo(
+    () => [
+      {
+        step: "01 / MORNING WALK",
+        badge: aqiCategory.walkVerdict,
+        badgeClass: aqiCategory.verdictPillClass,
+        title: aqiCategory.walk,
+        note:
+          lifestyle.hasAsthma || lifestyle.hasSeniors
+            ? "Priority alert for seniors/asthma: exercise strictly indoors until afternoon sun."
+            : effectiveAirData.aqi > SEVERE_WALK_AQI_THRESHOLD
+            ? "Shift cardio indoors. Deep inhalation of PM2.5 bypasses nasal cilia."
+            : "Safe for regular outdoor jogging and morning strolls."
+      },
+      {
+        step: `02 / ${lifestyle.hasKids ? "KIDS & COMMUTE" : "TRANSIT SHIELD"}`,
+        badge: aqiCategory.schoolVerdict,
+        badgeClass: aqiCategory.verdictPillClass,
+        title: aqiCategory.mask,
+        note: `${metrics.commuteObj.note}. ${
+          lifestyle.hasKids ? "Fasten child N95 before school bus queue." : "Keep nose-clip sealed."
+        }`
+      },
+      {
+        step: "03 / VENTILATION",
+        badge: aqiCategory.windowsVerdict,
+        badgeClass: aqiCategory.verdictPillClass,
+        title: aqiCategory.windows,
+        note: (
+          <>
+            Safest flush window today:{" "}
+            <strong className="text-emerald-300">{safestWindowLabel}</strong>.
+          </>
+        )
+      },
+      {
+        step: "04 / INDOOR SHIELD",
+        badge: `~${metrics.protectedIndoorAQI} AQI`,
+        badgeClass: "bg-emerald-950/50 text-emerald-200 border-zinc-800",
+        title: `Purifier: ${aqiCategory.purifierSpeed}`,
+        note: (
+          <>
+            Your active indoor hacks cut indoor smog by{" "}
+            <strong className="text-emerald-300">
+              {Math.max(0, metrics.unshieldedIndoorAQI - metrics.protectedIndoorAQI)} AQI
+            </strong>
+            .
+          </>
+        )
+      }
+    ],
+    [
+      aqiCategory,
+      lifestyle.hasAsthma,
+      lifestyle.hasSeniors,
+      lifestyle.hasKids,
+      effectiveAirData.aqi,
+      metrics.commuteObj.note,
+      metrics.protectedIndoorAQI,
+      metrics.unshieldedIndoorAQI,
+      safestWindowLabel
+    ]
+  );
 
-  const pollutants = [
-    {
-      label: "PM2.5 (Fine Smog)",
-      value: effectiveAirData.pm25,
-      icon: Flame,
-      iconClass: "text-emerald-300",
-      subtext:
-        effectiveAirData.pm25 > 15
-          ? `${Math.round(effectiveAirData.pm25 / 15)}x WHO Limit`
-          : "Within safe range",
-      subClass: "text-red-300 font-semibold"
-    },
-    {
-      label: "PM10 (Coarse Dust)",
-      value: effectiveAirData.pm10,
-      icon: Wind,
-      iconClass: "text-amber-300",
-      subtext:
-        effectiveAirData.pm10 > 45
-          ? `${Math.round(effectiveAirData.pm10 / 45)}x WHO Limit`
-          : "Within safe range",
-      subClass: "text-amber-300 font-semibold"
-    },
-    {
-      label: "NO₂ (Vehicle Exhaust)",
-      value: effectiveAirData.no2,
-      icon: Activity,
-      iconClass: "text-teal-300",
-      subtext: "Urban Traffic Inflow",
-      subClass: "text-zinc-300"
-    },
-    {
-      label: "Ozone (O₃)",
-      value: effectiveAirData.o3,
-      icon: Sun,
-      iconClass: "text-cyan-300",
-      subtext: "Sunlight Photochemical",
-      subClass: "text-zinc-300"
-    }
-  ];
+  const pollutants = useMemo(
+    () => [
+      {
+        label: "PM2.5 (Fine Smog)",
+        value: effectiveAirData.pm25,
+        icon: Flame,
+        iconClass: "text-emerald-300",
+        subtext:
+          effectiveAirData.pm25 > WHO_PM25_24H_UG
+            ? `${Math.round(effectiveAirData.pm25 / WHO_PM25_24H_UG)}x WHO Limit`
+            : "Within safe range",
+        subClass: "text-red-300 font-semibold"
+      },
+      {
+        label: "PM10 (Coarse Dust)",
+        value: effectiveAirData.pm10,
+        icon: Wind,
+        iconClass: "text-amber-300",
+        subtext:
+          effectiveAirData.pm10 > WHO_PM10_24H_UG
+            ? `${Math.round(effectiveAirData.pm10 / WHO_PM10_24H_UG)}x WHO Limit`
+            : "Within safe range",
+        subClass: "text-amber-300 font-semibold"
+      },
+      {
+        label: "NO₂ (Vehicle Exhaust)",
+        value: effectiveAirData.no2,
+        icon: Activity,
+        iconClass: "text-teal-300",
+        subtext: "Urban Traffic Inflow",
+        subClass: "text-zinc-300"
+      },
+      {
+        label: "Ozone (O₃)",
+        value: effectiveAirData.o3,
+        icon: Sun,
+        iconClass: "text-cyan-300",
+        subtext: "Sunlight Photochemical",
+        subClass: "text-zinc-300"
+      }
+    ],
+    [effectiveAirData.pm25, effectiveAirData.pm10, effectiveAirData.no2, effectiveAirData.o3]
+  );
 
   return (
     <>
@@ -153,26 +191,13 @@ export default function ProtocolAndPollutantsGrid({
         </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {pollutants.map((p) => {
-            const Icon = p.icon;
-            return (
-              <div
-                key={p.label}
-                className="p-4 rounded-2xl bg-[#161B19] border border-zinc-800 hover:border-emerald-500/60 transition-all"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-mono text-zinc-300">{p.label}</span>
-                  <Icon size={14} className={p.iconClass} aria-hidden="true" />
-                </div>
-                <span className="font-mono font-bold text-2xl md:text-3xl text-zinc-100 block my-1">
-                  {p.value}
-                </span>
-                <span className={`text-xs ${p.subClass}`}>{p.subtext}</span>
-              </div>
-            );
-          })}
+          {pollutants.map((p) => (
+            <PollutantTile key={p.label} {...p} />
+          ))}
         </div>
       </div>
     </>
   );
 }
+
+export default memo(ProtocolAndPollutantsGrid);

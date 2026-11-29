@@ -1,17 +1,28 @@
-import React, { useState } from "react";
-import { Building2, Check, Copy } from "lucide-react";
+import React, { memo, useState } from "react";
+import { Building2, Check } from "lucide-react";
+import { DEFAULT_SOCIETY_FALLBACK, MAX_SOCIETY_NAME_LENGTH } from "../../utils/rwaMetrics.js";
 import { sanitizeText } from "../../utils/security.js";
+import CopyButton from "../common/CopyButton.jsx";
+import SocietyNameInput from "../common/SocietyNameInput.jsx";
 import WhatsAppLink from "../common/WhatsAppLink.jsx";
 
 /**
  * RWA Society Circular & Resolution Builder widget.
  */
-export function RwaResolutionWidget({ city, airData, societyName, setSocietyName, rwaMetrics, onCopy }) {
+function RwaResolutionWidgetComponent({
+  city,
+  airData,
+  societyName,
+  setSocietyName,
+  rwaMetrics,
+  onCopy
+}) {
   const [heaters, setHeaters] = useState(true);
   const [banSweep, setBanSweep] = useState(true);
   const [dgRule, setDgRule] = useState(true);
 
-  const safeSocietyName = sanitizeText(societyName, 80) || "Our Society";
+  const safeSocietyName =
+    sanitizeText(societyName, MAX_SOCIETY_NAME_LENGTH) || DEFAULT_SOCIETY_FALLBACK;
   const circularText =
     `*${safeSocietyName} — Emergency Clean-Air Resolution*\n` +
     `City: ${city.name} (${airData.aqi} AQI)\n` +
@@ -32,19 +43,13 @@ export function RwaResolutionWidget({ city, airData, societyName, setSocietyName
             </p>
           </div>
         </div>
-        <div>
-          <label htmlFor="rwa-widget-society-name" className="sr-only">
-            Society Name
-          </label>
-          <input
-            id="rwa-widget-society-name"
-            type="text"
-            maxLength={80}
-            value={societyName}
-            onChange={(e) => setSocietyName(sanitizeText(e.target.value, 80))}
-            className="px-3 py-1.5 rounded-xl bg-[#1C2320] border border-zinc-800 text-zinc-100 text-xs outline-none focus:border-emerald-400"
-          />
-        </div>
+        <SocietyNameInput
+          id="rwa-widget-society-name"
+          label="Society Name"
+          value={societyName}
+          onChange={setSocietyName}
+          className="px-3 py-1.5"
+        />
       </div>
 
       <div className="flex flex-wrap gap-2" role="group" aria-label="RWA resolution directives">
@@ -75,16 +80,15 @@ export function RwaResolutionWidget({ city, airData, societyName, setSocietyName
       </div>
 
       <div className="flex gap-2">
-        <button
-          type="button"
+        <CopyButton
           onClick={() => onCopy(circularText)}
-          className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer"
-        >
-          <Copy size={13} aria-hidden="true" />
-          <span>Copy Circular</span>
-        </button>
+          label="Copy Circular"
+          className="flex-1 bg-emerald-700 hover:bg-emerald-600 text-white"
+        />
         <WhatsAppLink text={circularText} label="Share on WhatsApp" />
       </div>
     </div>
   );
 }
+
+export const RwaResolutionWidget = memo(RwaResolutionWidgetComponent);

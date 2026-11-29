@@ -1,5 +1,7 @@
 import React from "react";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+configure({ asyncUtilTimeout: 5000 });
 import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AirPulseApp from "../src/AirPulseApp.jsx";
@@ -53,7 +55,7 @@ describe("BreatheSafe India Accessibility & Privacy Controls", () => {
     for (const name of tabNames) {
       const tab = screen.getAllByRole("tab", { name })[0];
       fireEvent.click(tab);
-      expect(screen.getByRole("tabpanel")).toBeInTheDocument();
+      expect(await screen.findByRole("tabpanel")).toBeInTheDocument();
       await runAxe(container);
     }
   }, 40000);
@@ -78,7 +80,7 @@ describe("BreatheSafe India Accessibility & Privacy Controls", () => {
     const { container } = render(<AirPulseApp />);
 
     fireEvent.click(screen.getAllByRole("tab", { name: /AI Co-Pilot/i })[0]);
-    const keyInput = screen.getByLabelText(/Optional Gemini API Key/i);
+    const keyInput = await screen.findByLabelText(/Optional Gemini API Key/i);
     fireEvent.change(keyInput, { target: { value: "AIzaSessionOnlyTest12345" } });
     fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
 

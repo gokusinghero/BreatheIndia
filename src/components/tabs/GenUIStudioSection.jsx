@@ -70,7 +70,7 @@ export default function GenUIStudioSection({
               onClick={() => setActiveGenWidget(w.id)}
               className={`px-3.5 py-2 rounded-xl text-xs font-semibold border flex items-center gap-1.5 transition-all cursor-pointer ${
                 active
-                  ? "bg-emerald-600 text-white border-emerald-400 shadow-[0_0_15px_rgba(132,169,140,0.5)]"
+                  ? "bg-emerald-700 text-white border-emerald-400 shadow-[0_0_15px_rgba(132,169,140,0.5)]"
                   : "bg-[#161B19] text-zinc-300 border-zinc-800 hover:border-emerald-500/60"
               }`}
             >

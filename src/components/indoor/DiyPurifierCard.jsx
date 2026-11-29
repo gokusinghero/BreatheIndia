@@ -1,6 +1,10 @@
 import React from "react";
 import { Bot, Wrench } from "lucide-react";
 
+const N95_LIFESPAN_AQI_HOURS_FACTOR = 9000;
+const N95_MIN_EFFECTIVE_AQI = 50;
+const N95_MIN_LIFESPAN_HOURS = 12;
+
 /**
  * DIY ₹1,800 Box-Fan HEPA Purifier Blueprint, Room ACH Calculator, and N95 Seal Guide.
  */
@@ -41,7 +45,7 @@ export default function DiyPurifierCard({
             onClick={() =>
               askAiWithTopic(`Compare DIY box-fan purifier cost and sizing for a ${roomSqFt} sq ft room`)
             }
-            className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-xs font-bold text-white inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Bot size={13} aria-hidden="true" />
             <span>Ask AI Purifier Bench</span>
@@ -111,7 +115,7 @@ export default function DiyPurifierCard({
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="font-bold text-zinc-100">N95 / FFP2 Seal &amp; Lifespan Hack</span>
             <span className="font-mono text-[11px] px-2 py-0.5 rounded-full bg-emerald-950/50 text-emerald-200 border border-zinc-800">
-              ~{Math.max(12, Math.round(9000 / Math.max(50, effectiveAirData.aqi)))} hrs life at {effectiveAirData.aqi} AQI
+              ~{Math.max(N95_MIN_LIFESPAN_HOURS, Math.round(N95_LIFESPAN_AQI_HOURS_FACTOR / Math.max(N95_MIN_EFFECTIVE_AQI, effectiveAirData.aqi)))} hrs life at {effectiveAirData.aqi} AQI
             </span>
           </div>
           <p className="text-xs text-zinc-200 leading-relaxed">

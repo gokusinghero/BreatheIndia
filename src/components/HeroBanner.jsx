@@ -1,11 +1,13 @@
-import React from "react";
+import React, { memo } from "react";
 import { Search, Sparkles } from "lucide-react";
 import { POPULAR_CITIES } from "../data/cities.js";
+
+const QUICK_CITIES = POPULAR_CITIES.slice(0, 6);
 
 /**
  * Compact editorial masthead with headline and quick city switcher pills.
  */
-export default function HeroBanner({ city, setCity, onOpenSearch }) {
+function HeroBanner({ city, setCity, onOpenSearch }) {
   return (
     <section className="relative bg-[#161B19] border border-zinc-800 rounded-3xl p-5 md:p-6 shadow-sm space-y-4">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -32,7 +34,7 @@ export default function HeroBanner({ city, setCity, onOpenSearch }) {
         role="group"
         aria-label="Quick city selector"
       >
-        {POPULAR_CITIES.slice(0, 6).map((c) => {
+        {QUICK_CITIES.map((c) => {
           const isSelected = city.name === c.name;
           return (
             <button
@@ -42,7 +44,7 @@ export default function HeroBanner({ city, setCity, onOpenSearch }) {
               onClick={() => setCity(c)}
               className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                 isSelected
-                  ? "bg-emerald-600 text-white border border-orange-700 shadow-sm"
+                  ? "bg-emerald-700 text-white border border-emerald-400 shadow-sm"
                   : "bg-[#1C2320] text-zinc-300 hover:text-white hover:bg-[#232C28] border border-zinc-800"
               }`}
             >
@@ -52,6 +54,7 @@ export default function HeroBanner({ city, setCity, onOpenSearch }) {
         })}
         <button
           type="button"
+          aria-haspopup="dialog"
           onClick={onOpenSearch}
           className="px-3 py-1 rounded-full text-xs font-semibold bg-[#1C2320] text-emerald-300 hover:bg-[#232C28] border border-emerald-500/40 flex items-center gap-1 cursor-pointer"
         >
@@ -62,3 +65,5 @@ export default function HeroBanner({ city, setCity, onOpenSearch }) {
     </section>
   );
 }
+
+export default memo(HeroBanner);

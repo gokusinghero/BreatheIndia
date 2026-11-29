@@ -1,4 +1,4 @@
-import React from "react";
+import React, { memo } from "react";
 import { Check, Sliders } from "lucide-react";
 import { COMMUTE_OPTIONS, HOME_OPTIONS } from "../../data/lifestyleData.js";
 
@@ -10,9 +10,62 @@ const VULNERABILITY_FLAGS = [
 ];
 
 /**
+ * Displays unprotected vs. protected household PM2.5 dose and winter savings.
+ */
+function DirectImpactSummary({ familySize, metrics }) {
+  return (
+    <div className="lg:col-span-5 p-4 rounded-2xl bg-[#161B19] border border-zinc-800 flex flex-col justify-between space-y-3">
+      <div>
+        <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-300 font-bold block">
+          Direct Impact ({familySize}-Member Household)
+        </span>
+        <div className="grid grid-cols-2 gap-2.5 mt-3">
+          <div className="p-2.5 rounded-xl bg-red-950/35 border border-red-500/25">
+            <span className="text-[11px] text-red-300 block">Unprotected Daily</span>
+            <span className="font-mono font-black text-xl text-red-300">
+              {metrics.baselineDailyPM25} <span className="text-[11px] font-normal">µg/m³</span>
+            </span>
+            <span className="text-[11px] text-zinc-300 block">
+              {metrics.baselineCigarettes} cigs eq/day
+            </span>
+          </div>
+          <div className="p-2.5 rounded-xl bg-teal-950/40 border border-zinc-800">
+            <span className="text-[11px] text-teal-300 block">Protected With Plan</span>
+            <span className="font-mono font-black text-xl text-teal-300">
+              {metrics.protectedDailyPM25} <span className="text-[11px] font-normal">µg/m³</span>
+            </span>
+            <span className="text-[11px] text-zinc-300 block">
+              {metrics.protectedCigarettes} cigs eq/day
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div className="p-3 rounded-xl bg-[#1C2320] border border-zinc-800 text-xs space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-zinc-300">Family PM2.5 Avoided:</span>
+          <span className="font-mono font-bold text-emerald-300">
+            {metrics.familyPm25AvoidedMgDay} mg/day ({metrics.winterFamilyPm25Grams} g/winter)
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-zinc-300">CO₂ Cut via Eco Swaps:</span>
+          <span className="font-mono font-bold text-emerald-300">
+            {metrics.totalCo2SavedMonth} kg/mo ({metrics.winterCo2SavedKg} kg/winter)
+          </span>
+        </div>
+        <p className="text-[11px] text-zinc-300 pt-1 border-t border-zinc-800">
+          Calculated using adult resting tidal volume (12 m³/day), Berkeley Earth equivalence, &amp; 120 winter smog days.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/**
  * Household Vulnerability & Lifestyle Profiler paired with live Direct Impact summary.
  */
-export default function HouseholdProfilerCard({ lifestyle, setLifestyle, metrics }) {
+function HouseholdProfilerCard({ lifestyle, setLifestyle, metrics }) {
   return (
     <div className="rounded-3xl bg-[#161B19] border border-zinc-800 p-5 md:p-6 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-zinc-800">
@@ -46,7 +99,7 @@ export default function HouseholdProfilerCard({ lifestyle, setLifestyle, metrics
                     key={item.key}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setLifestyle({ ...lifestyle, [item.key]: !active })}
+                    onClick={() => setLifestyle((prev) => ({ ...prev, [item.key]: !prev[item.key] }))}
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all flex items-center gap-1.5 cursor-pointer ${
                       active
                         ? "bg-emerald-950/60 border-emerald-400 text-zinc-100 shadow-[0_0_12px_rgba(132,169,140,0.3)]"
@@ -76,7 +129,7 @@ export default function HouseholdProfilerCard({ lifestyle, setLifestyle, metrics
                 max="10"
                 aria-valuetext={`${lifestyle.familySize} people`}
                 value={lifestyle.familySize}
-                onChange={(e) => setLifestyle({ ...lifestyle, familySize: Number(e.target.value) })}
+                onChange={(e) => setLifestyle((prev) => ({ ...prev, familySize: Number(e.target.value) }))}
                 className="w-full accent-emerald-500 cursor-pointer"
               />
             </div>
@@ -95,7 +148,7 @@ export default function HouseholdProfilerCard({ lifestyle, setLifestyle, metrics
                 step="2"
                 aria-valuetext={`${lifestyle.commuteKm} km per day`}
                 value={lifestyle.commuteKm}
-                onChange={(e) => setLifestyle({ ...lifestyle, commuteKm: Number(e.target.value) })}
+                onChange={(e) => setLifestyle((prev) => ({ ...prev, commuteKm: Number(e.target.value) }))}
                 className="w-full accent-emerald-500 cursor-pointer"
               />
             </div>
@@ -112,7 +165,7 @@ export default function HouseholdProfilerCard({ lifestyle, setLifestyle, metrics
                     key={opt.id}
                     type="button"
                     aria-pressed={lifestyle.commuteMode === opt.id}
-                    onClick={() => setLifestyle({ ...lifestyle, commuteMode: opt.id })}
+                    onClick={() => setLifestyle((prev) => ({ ...prev, commuteMode: opt.id }))}
                     className={`p-2 rounded-xl text-[11px] font-semibold text-left border transition-all cursor-pointer ${
                       lifestyle.commuteMode === opt.id
                         ? "bg-emerald-950/60 border-emerald-400 text-zinc-100"
@@ -135,7 +188,7 @@ export default function HouseholdProfilerCard({ lifestyle, setLifestyle, metrics
                     key={opt.id}
                     type="button"
                     aria-pressed={lifestyle.homeType === opt.id}
-                    onClick={() => setLifestyle({ ...lifestyle, homeType: opt.id })}
+                    onClick={() => setLifestyle((prev) => ({ ...prev, homeType: opt.id }))}
                     className={`p-2 rounded-xl text-[11px] font-semibold text-left border transition-all cursor-pointer ${
                       lifestyle.homeType === opt.id
                         ? "bg-emerald-950/60 border-emerald-400 text-zinc-100"
@@ -149,11 +202,11 @@ export default function HouseholdProfilerCard({ lifestyle, setLifestyle, metrics
                   type="button"
                   aria-pressed={lifestyle.cookingStyle === "induction_chimney"}
                   onClick={() =>
-                    setLifestyle({
-                      ...lifestyle,
+                    setLifestyle((prev) => ({
+                      ...prev,
                       cookingStyle:
-                        lifestyle.cookingStyle === "gas_tadka" ? "induction_chimney" : "gas_tadka"
-                    })
+                        prev.cookingStyle === "gas_tadka" ? "induction_chimney" : "gas_tadka"
+                    }))
                   }
                   className={`p-2 rounded-xl text-[11px] font-semibold text-left border transition-all cursor-pointer ${
                     lifestyle.cookingStyle === "induction_chimney"
@@ -168,52 +221,10 @@ export default function HouseholdProfilerCard({ lifestyle, setLifestyle, metrics
           </div>
         </div>
 
-        <div className="lg:col-span-5 p-4 rounded-2xl bg-[#161B19] border border-zinc-800 flex flex-col justify-between space-y-3">
-          <div>
-            <span className="text-[11px] font-mono uppercase tracking-wider text-emerald-300 font-bold block">
-              Direct Impact ({lifestyle.familySize}-Member Household)
-            </span>
-            <div className="grid grid-cols-2 gap-2.5 mt-3">
-              <div className="p-2.5 rounded-xl bg-red-950/35 border border-red-500/25">
-                <span className="text-[11px] text-red-300 block">Unprotected Daily</span>
-                <span className="font-mono font-black text-xl text-red-300">
-                  {metrics.baselineDailyPM25} <span className="text-[11px] font-normal">µg/m³</span>
-                </span>
-                <span className="text-[11px] text-zinc-300 block">
-                  {metrics.baselineCigarettes} cigs eq/day
-                </span>
-              </div>
-              <div className="p-2.5 rounded-xl bg-teal-950/40 border border-zinc-800">
-                <span className="text-[11px] text-teal-300 block">Protected With Plan</span>
-                <span className="font-mono font-black text-xl text-teal-300">
-                  {metrics.protectedDailyPM25} <span className="text-[11px] font-normal">µg/m³</span>
-                </span>
-                <span className="text-[11px] text-zinc-300 block">
-                  {metrics.protectedCigarettes} cigs eq/day
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="p-3 rounded-xl bg-[#1C2320] border border-zinc-800 text-xs space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-zinc-300">Family PM2.5 Avoided:</span>
-              <span className="font-mono font-bold text-emerald-300">
-                {metrics.familyPm25AvoidedMgDay} mg/day ({metrics.winterFamilyPm25Grams} g/winter)
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-zinc-300">CO₂ Cut via Eco Swaps:</span>
-              <span className="font-mono font-bold text-emerald-300">
-                {metrics.totalCo2SavedMonth} kg/mo ({metrics.winterCo2SavedKg} kg/winter)
-              </span>
-            </div>
-            <p className="text-[11px] text-zinc-300 pt-1 border-t border-zinc-800">
-              Calculated using adult resting tidal volume (12 m³/day), Berkeley Earth equivalence, &amp; 120 winter smog days.
-            </p>
-          </div>
-        </div>
+        <DirectImpactSummary familySize={lifestyle.familySize} metrics={metrics} />
       </div>
     </div>
   );
 }
+
+export default memo(HouseholdProfilerCard);
