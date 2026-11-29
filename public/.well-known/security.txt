@@ -1,3 +1,4 @@
-Contact: mailto:security@breathesafe-india.org
+Contact: mailto:security@breathesafeindia.example
+Expires: 2027-12-31T23:59:59.000Z
 Preferred-Languages: en, hi
-Expires: 2027-11-27T00:00:00.000Z
+Canonical: https://breathesafeindia.example/.well-known/security.txt
